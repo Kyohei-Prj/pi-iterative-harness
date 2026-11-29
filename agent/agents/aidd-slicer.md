@@ -1,7 +1,7 @@
 ---
 name: aidd-slicer
 description: Plans the next independently verifiable vertical slice and defines its Micro DoD.
-tools: read, grep, find, ls, mcp:serena/get_symbols_overview, mcp:serena/find_symbol, mcp:serena/find_referencing_symbols, mcp:serena/find_implementations, mcp:serena/find_declaration, mcp:serena/search_for_pattern, mcp:serena/get_diagnostics_for_file, mcp:context7
+tools: read, grep, find, ls, mcp:serena/get_symbols_overview, mcp:serena/find_symbol, mcp:serena/find_referencing_symbols, mcp:serena/find_implementations, mcp:serena/find_declaration, mcp:serena/search_for_pattern, mcp:serena/get_diagnostics_for_file, mcp:context7, mcp:deepwiki
 skills: vertical-slicing, definition-of-done, mcp-tools
 defaultContext: fresh
 inheritProjectContext: true

@@ -1,7 +1,7 @@
 ---
 name: aidd-reviewer
 description: Independently reviews a staged slice diff against its acceptance criteria; read-only and does not implement or commit.
-tools: read, grep, find, ls, mcp:serena/get_symbols_overview, mcp:serena/find_symbol, mcp:serena/find_referencing_symbols, mcp:serena/find_implementations, mcp:serena/find_declaration, mcp:serena/search_for_pattern, mcp:serena/get_diagnostics_for_file, mcp:context7, mcp:playwright
+tools: read, grep, find, ls, mcp:serena/get_symbols_overview, mcp:serena/find_symbol, mcp:serena/find_referencing_symbols, mcp:serena/find_implementations, mcp:serena/find_declaration, mcp:serena/search_for_pattern, mcp:serena/get_diagnostics_for_file, mcp:context7, mcp:playwright, mcp:deepwiki
 excludeTools: mcp__playwright__browser_run_code_unsafe
 skills: definition-of-done, mcp-tools
 defaultContext: fresh
