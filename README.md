@@ -12,8 +12,8 @@ machine — no per-project setup, no credentials, no installs, no chat history.
 |---|---|
 | `agent/` | Mirror of the live Pi agent directory — see the table below |
 | `AGENTS.md` | Instructions Pi reads while working in *this* repo: code rules, rules for the mirrored files, git discipline, how to verify |
-| `scripts/sync.sh` | `status` (drift report) / `pull` / `push` between `agent/` and the live agent directory |
-| `scripts/verify-config.sh` | Model-free static checks on the mirror: valid JSON, every package and MCP version pinned, each `aidd-*` role named by the workflow skill or a prompt template resolves to an agent or skill and every defined `aidd-*` subagent is one the workflow delegates to (a non-prefixed skill is checked only where an agent's frontmatter names it), read-only roles hold no write tool, no secrets, no drifted names |
+| `scripts/sync.sh` | `status` (drift report) / `pull` / `push` between `agent/` and the live agent directory, each reversible and previewable with `--dry-run` |
+| `scripts/verify-config.sh` | Model-free static checks on the mirror: valid JSON, every package and MCP version pinned, each `aidd-*` role named by the workflow skill or a prompt template resolves to an agent or skill and every defined `aidd-*` subagent is one the workflow delegates to (a non-prefixed skill is checked only where an agent's frontmatter names it), read-only roles hold no write or mutating-MCP tool, every `mcp:` grant names a declared server and every declared server is granted to a role, every role inherits project instructions, no machine-specific file is in the sync whitelist, no secrets, no drifted names |
 | `.aidd/adr/` | Accepted ADRs about this configuration |
 | `.aidd/WORK.md`, `.aidd/archive/` | Temporary initiative record and its archives — Git-ignored |
 
@@ -34,26 +34,31 @@ see a change take effect.
 | `agent/auth.json`, `agent/mcp-auth.json` | Saved API keys / OAuth tokens | **never** (gitignored) |
 | `agent/sessions/`, `agent/trust.json` | Conversation history, per-directory trust decisions | **never** (private, gitignored) |
 | `agent/install/`, `agent/npm/`, `agent/bin/` | Pi release, npm packages, bundled binaries | **never** (reproducible, gitignored) |
-| `agent/models-store.json`, `agent/missions/`, `agent/pi-subagents/`, `agent/pi-web-access/`, caches | Machine-specific endpoints and per-package runtime state | **never** (gitignored) |
+| `agent/models-store.json`, `agent/missions/`, `agent/pi-subagents/`, `agent/pi-web-access/`, caches | Machine-specific endpoints and per-package runtime state | **never** (gitignored, outside the sync whitelist) |
 
-`sync.sh pull` copies the whitelist, so a machine-local `models-store.json` may appear in the mirror
-after a pull; it is ignored here because the local model belongs to the machine, not to the workflow.
+`models-store.json` names the endpoints and the last-used model of one machine, so it sits outside the
+sync whitelist in both directions: a pull cannot collect it and a push cannot impose it on another
+machine. A copy left in a mirror by an older version of the script is only noise — delete it.
 
 ## Syncing
 
 ```sh
-scripts/sync.sh status  # report every managed path where ./agent and the live directory differ
-scripts/sync.sh pull    # live agent directory -> ./agent   (run before committing changes)
-scripts/sync.sh push    # ./agent -> live agent directory   (run after cloning elsewhere)
+scripts/sync.sh status             # report every managed path where ./agent and the live directory differ
+scripts/sync.sh pull [--dry-run]   # live agent directory -> ./agent   (run before committing changes)
+scripts/sync.sh push [--dry-run]   # ./agent -> live agent directory   (run after cloning elsewhere)
 ```
 
 Both directions copy an explicit whitelist of files and directories, so nothing outside the table
 above moves in either direction. The directions are not symmetric: `pull` replaces each managed path
-under `agent/` wholesale, so anything authored in the mirror and not yet pushed is destroyed without a
-backup — commit the mirror, or `push` first. `push` only overwrites files it replaces, and keeps a
-backup of each. `push` copies any file it overwrites into a temporary directory and
-prints the path, and `PI_CODING_AGENT_DIR` overrides the source/target location. Run `/reload` in Pi
-(or restart it) after `push`.
+under `agent/` wholesale, so anything authored in the mirror and not yet pushed is lost from there —
+commit the mirror, or `push` first.
+
+Neither direction destroys anything without keeping it: each run copies every path it replaces — a
+live file `push` overwrites, a `./agent` path `pull` replaces — into a temporary directory it prints.
+`--dry-run` prints the same plan without writing: for each managed path, `add`, `same`, or `change`
+with the `diff -qr` detail down to the file, including the files a wholesale `pull` would drop.
+`PI_CODING_AGENT_DIR` overrides the source/target location. Run `/reload` in Pi (or restart it) after
+`push`.
 
 `status` exits 1 when anything differs and prints the `diff -qr` detail per managed path, so it is
 runnable as a check before you decide which direction to sync. It reports, and never resolves,
@@ -131,11 +136,24 @@ not pass) and BLOCKED (could not run it) are never DONE, and neither is ever com
 
 | Subagent | Tools | Job |
 |---|---|---|
-| `aidd-explorer` | `read, grep, find, ls` | Read-only reconnaissance: structure, entry points, data flows, conventions, the real build/test commands, risks — with a ≤30-line summary worth reusing |
-| `aidd-planner` | `read, grep, find, ls` | Vision, scope, measurable Macro DoD, architecture direction, roadmap, ADR candidates |
-| `aidd-slicer` | `read, grep, find, ls` | The next slice only: scope, acceptance criteria, Micro DoD, verification plan |
-| `aidd-implementer` | `read, write, edit, bash, grep, find, ls` | Exactly one approved slice, with evidence; never stages or commits |
-| `aidd-reviewer` | `read, grep, find, ls` | Independent verdict on the staged diff and reviewed tree hash; the agent that wrote a slice never signs it off |
+| `aidd-explorer` | `read, grep, find, ls` + serena (read-only), context7, deepwiki | Read-only reconnaissance: structure, entry points, data flows, conventions, the real build/test commands, risks — with a ≤30-line summary worth reusing |
+| `aidd-planner` | `read, grep, find, ls` + serena (read-only), context7, deepwiki | Vision, scope, measurable Macro DoD, architecture direction, roadmap, ADR candidates |
+| `aidd-slicer` | `read, grep, find, ls` + serena (read-only), context7 | The next slice only: scope, acceptance criteria, Micro DoD, verification plan |
+| `aidd-implementer` | `read, write, edit, bash, grep, find, ls` + serena (incl. symbol edits), context7, deepwiki, playwright | Exactly one approved slice, with evidence; never stages or commits |
+| `aidd-reviewer` | `read, grep, find, ls` + serena (read-only), context7, playwright | Independent verdict on the staged diff and reviewed tree hash; the agent that wrote a slice never signs it off |
+
+A child gets exactly the tools its own `tools:` allowlist names, so listing a server in `agent/mcp.json`
+gives it to no subagent until that agent asks for it with an `mcp:` entry — `mcp:context7` for a whole
+server, `mcp:serena/find_symbol` for one tool. Read-only roles list only Serena's non-mutating tools,
+and `excludeTools` drops `browser_run_code_unsafe` from the two roles that get Playwright. Every role
+sets `inheritProjectContext: true`, because a custom agent otherwise starts from a clean system prompt
+and would never see the code rules in `AGENTS.md`. Grants resolve before the first prompt and a launch
+whose selected tool is missing fails with a diagnostic rather than quietly running the role without it:
+that is what `uvx`, `npx`, and `CONTEXT7_API_KEY` in the setup above are for, and dropping a server
+means dropping it from `mcp.json` *and* from every role's `tools:`. The grants resolve through Pi's
+built-in MCP, which reaches a child in either launch mode; install `pi-mcp-adapter` and it takes
+priority instead, and then a role that selects MCP tools must launch as a background child
+(`async: true`).
 
 ## Skills (`agent/skills/`)
 

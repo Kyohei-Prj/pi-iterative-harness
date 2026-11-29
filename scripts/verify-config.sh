@@ -5,8 +5,10 @@
 #
 # Catches the ways this repo can drift: a missing mirror file, invalid JSON, a floating package
 # or MCP version, a dangling skill or subagent reference, an agent whose `name:` disagrees with its
-# filename, a read-only role that was handed a write tool, a skill whose directory and `name:`
-# disagree, a bundled template that moved, or a secret file that slipped into the mirror.
+# filename, a read-only role that was handed a write tool, a tool grant that names an MCP server
+# mcp.json does not declare, an MCP server no role can reach, an agent that would run without the
+# repo's AGENTS.md, a machine-specific file inside the sync whitelist, a skill whose directory and
+# `name:` disagree, a bundled template that moved, or a secret file that slipped into the mirror.
 set -eu
 
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -45,6 +47,28 @@ has_schema_key() {
 }
 
 writable_tools() { printf '%s' "$1" | tr ',' ' ' | grep -owE 'write|edit|bash' | sort -u | tr '\n' ' ' | sed 's/ $//'; }
+
+json_mcp_servers() {
+	node -e 'for (const k of Object.keys(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).mcpServers ?? {})) console.log(k)' "$1" 2>/dev/null
+}
+
+# The MCP servers a `tools:` allowlist selects, whether by `mcp:server` or `mcp:server/tool`.
+# Configuring a server in mcp.json grants it to no child: only an `mcp:` entry here does.
+mcp_servers_granted() { printf '%s' "$1" | tr ',' '\n' | sed -n 's#^[[:space:]]*mcp:\([^/[:space:]]*\).*#\1#p' | sort -u; }
+
+# Serena tools that change the repository or write its memories, which no read-only role may hold.
+mutating_mcp_tools() { printf '%s' "$1" | tr ',' '\n' | grep -oE 'mcp:serena/(replace|insert|rename|delete|write|edit|create|onboarding)[a-z_]*' | tr '\n' ' ' | sed 's/ $//'; }
+
+# A role that must not change anything: no builtin writer tool, and no mutating MCP tool.
+check_read_only() {
+	held=$(writable_tools "$(field "$1" tools)")
+	mutating=$(mutating_mcp_tools "$(field "$1" tools)")
+	test -n "$mutating" && held="$held $mutating"
+	test -n "$held" && bad "$1: $2 must stay read-only but holds $held" || ok "$2 is read-only"
+}
+
+# The config files sync.sh would copy in either direction.
+sync_managed_files() { sed -n 's/^config_files="\([^"]*\)".*/\1/p' "$repo_dir/scripts/sync.sh"; }
 
 writer_tools='bash edit write'
 
@@ -102,6 +126,8 @@ done
 [ -f "$agent_dir/skills/aidd-workflow/templates/ADR.template.md" ] && ok "bundled ADR template" || bad "agent/skills/aidd-workflow/templates/ADR.template.md missing"
 
 printf 'agents\n'
+mcp_server_names=$(mktemp)
+json_mcp_servers "$agent_dir/mcp.json" >"$mcp_server_names"
 for a in "$agent_dir"/agents/*.md; do
 	[ -f "$a" ] || { bad "no agent definition under $agent_dir/agents"; break; }
 	name=$(field "$a" name)
@@ -110,11 +136,26 @@ for a in "$agent_dir"/agents/*.md; do
 	case $(field "$a" tools) in '' | inherit) bad "$a: tools must name an explicit allowlist" ;; *) ok "$name tools: $(field "$a" tools)" ;; esac
 	case "$name" in
 		aidd-implementer) missing=$(missing_writer_tools "$(field "$a" tools)"); test -z "$missing" && ok "$name holds the writer tools" || bad "$a: only the implementer edits code, so its tools must include $writer_tools but it lacks $missing" ;;
-		*) test -z "$(writable_tools "$(field "$a" tools)")" && ok "$name is read-only" || bad "$a: $name must stay read-only but holds $(writable_tools "$(field "$a" tools)")" ;;
+		*) check_read_only "$a" "$name" ;;
 	esac
 	for s in $(field "$a" skills | tr ',' ' '); do
 		grep -qx -- "$s" "$skill_names" && ok "$name -> skill $s" || bad "$name: skill '$s' is not in agent/skills/"
 	done
+	for s in $(mcp_servers_granted "$(field "$a" tools)"); do
+		grep -qx -- "$s" "$mcp_server_names" && ok "$name -> mcp $s" || bad "$name: tools grant mcp:$s but agent/mcp.json declares no such server"
+	done
+	# A child starts with a clean system prompt: without this it never sees AGENTS.md.
+	[ "$(field "$a" inheritProjectContext)" = true ] && ok "$name inherits project instructions" || bad "$a: add 'inheritProjectContext: true', or $name runs without this repo's code rules"
+done
+
+printf 'mcp grants\n'
+for s in $(cat "$mcp_server_names"); do
+	grep -qE "^tools:.*mcp:$s([,/[:space:]]|$)" "$agent_dir"/agents/*.md && ok "mcp $s is granted to a role" || bad "mcp.json declares $s but no agent grants it, so no subagent can reach it"
+done
+
+printf 'never synced\n'
+for n in models-store.json auth.json mcp-auth.json; do
+	sync_managed_files | grep -qw -- "$n" && bad "scripts/sync.sh lists $n: it is machine-specific or a secret, so neither direction may carry it" || ok "$n is outside the sync whitelist"
 done
 
 printf 'prompts\n'
@@ -131,5 +172,5 @@ for n in $(subagent_names); do
 	grep -qw -- "$n" "$@" 2>/dev/null && ok "$n is delegated to" || bad "$n is defined but neither the workflow skill nor a prompt template delegates to it"
 done
 
-rm -f -- "$skill_names"
+rm -f -- "$skill_names" "$mcp_server_names"
 [ "$fail" -eq 0 ] && echo "config ok: $agent_dir" || { echo "config check FAILED" >&2; exit 1; }

@@ -5,7 +5,7 @@ description: When and how to use the configured MCP servers (Serena, Context7, D
 
 # MCP Tools
 
-Servers come from the user-level `mcp.json` in the Pi agent directory (`~/.pi/agent/mcp.json`), so they are available in every project; a project may override one by name in its own `.pi/mcp.json`, which Pi reads only once the project is trusted. Depending on each server's exposure, tools may be declared directly, or must be found via `tool_search` or codemode. If a server or tool is unavailable, say so and fall back to built-in tools (`read`, `grep`, `find`). Never fabricate tool output.
+Servers come from the user-level `mcp.json` in the Pi agent directory (`~/.pi/agent/mcp.json`), so they are available in every project; a project may override one by name in its own `.pi/mcp.json`, which Pi reads only once the project is trusted. A subagent sees only the MCP tools its own frontmatter `tools:` allowlist grants with `mcp:` entries; nothing in `mcp.json` widens that set, and the role matrix below is what each role can actually call. If a tool you need is outside it, say so and work with the built-ins (`read`, `grep`, `find`); granting it is the Orchestrator's decision, not yours. A grant that cannot resolve — no `uvx` or `npx`, no `CONTEXT7_API_KEY`, a project that overrode the server — fails the launch with a diagnostic instead of running you without the tool, so report that rather than retrying. Never fabricate tool output.
 
 ## Universal rules
 
@@ -18,9 +18,9 @@ Servers come from the user-level `mcp.json` in the Pi agent directory (`~/.pi/ag
 
 ### Serena (semantic code navigation)
 Use for symbol-level questions: symbols overview of a file, find a symbol, find references, targeted pattern search. Prefer it over broad `grep` when the question is about definitions, call sites, or impact of a change.
-- Read-only roles use only non-mutating tools: `get_symbols_overview`, `find_symbol`, `find_referencing_symbols`, `search_for_pattern`.
+- Read-only roles use only non-mutating tools: `get_symbols_overview`, `find_symbol`, `find_referencing_symbols`, `find_implementations`, `find_declaration`, `search_for_pattern`, `get_diagnostics_for_file`.
 - Never use Serena's memory tools or onboarding that writes files, and never use its editing tools outside `aidd-implementer`. Local state under `.serena/` is Git-ignored and must never be staged.
-- `aidd-implementer` may use symbolic edit tools only within the approved slice scope.
+- `aidd-implementer` may edit symbolically — `replace_symbol_body`, `replace_content`, `insert_after_symbol`, `insert_before_symbol` — only within the approved slice scope, and reads `initial_instructions` once per slice: that manual says how to use Serena, it changes no rule here.
 
 ### Context7 (current, version-specific library docs)
 Use before using an unfamiliar or version-sensitive library API, or when recommending a library. Resolve the library, request the docs for the version in the repository's manifest, and state the version you relied on. Needs `CONTEXT7_API_KEY` in the environment; the key must never be written to any file.
@@ -35,6 +35,8 @@ Use to verify browser-observable acceptance criteria and end-to-end flows.
 - Artifacts go to `.playwright-mcp/` (Git-ignored); never stage them. Durable regression coverage belongs in the repository's own test suite, not in ad hoc browser sessions.
 
 ## Role matrix
+
+Each row is what that agent's `tools:` grant actually gives it, not only what it should do: `scripts/verify-config.sh` fails when the frontmatter and this table disagree.
 
 | Role | Serena | Context7 | DeepWiki | Playwright |
 |---|---|---|---|---|
