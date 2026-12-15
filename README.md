@@ -124,6 +124,13 @@ entry points, and each one loads that skill instead of restating it:
 | `/thin-workflow <change>` | The short path for a localized fix or small change, with the same DoD, review, and commit gates |
 | `/resume-workflow` | Reconciles `.aidd/WORK.md` with the branch after an interruption, a new session, or a `/compact` |
 
+Four principles keep the documentation footprint minimal:
+
+1. Code, tests, and configuration are the source of truth for system behavior.
+2. ADRs preserve significant architectural rationale that code cannot recover.
+3. Executable constraints (tests, lint, dependency checks) are preferred over descriptive rules.
+4. Document only what is valuable to preserve; never duplicate what the code already expresses.
+
 The Orchestrator — the primary Pi agent — is the only agent that runs the procedure, stages, and
 commits. Every delegated task is a self-contained packet, because children start in fresh context.
 Each slice is one commit with `Slice:`, `Verified:`, and `Review:` trailers, made only after the
@@ -176,7 +183,7 @@ Run the workflow in any project and it writes state there, all under `.aidd/`:
 | Path | Tracked? |
 |---|---|
 | `.aidd/WORK.md` | Never — temporary, Git-ignored, and the only active initiative document |
-| `.aidd/adr/ADR-NNNN-<title>.md` | Yes — durable architectural decisions, started from `templates/ADR.template.md` |
+| `.aidd/adr/ADR-NNNN-<title>.md` | Yes — only significant architectural decisions, decided by the Architecture Decision Gate in the `aidd-workflow` skill; started from `templates/ADR.template.md` |
 | `.aidd/archive/<date>-<branch>-WORK.md` | Never — the record at completion |
 | `.serena/`, `.playwright-mcp/` | Never — MCP tool caches and artifacts |
 

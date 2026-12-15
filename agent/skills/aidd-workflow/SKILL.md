@@ -42,11 +42,22 @@ Maximum 3 review rounds per slice. A round is: implementer fix, rerun checks, re
 ### Failed or blocked slice
 Never commit. Leave working-tree changes in place (never reset, clean, stash, or discard). If anything is staged and must not be, unstage only explicit paths with `git restore --staged -- <paths>`. Record FAILED/BLOCKED with evidence in WORK.md, report to the user, and ask how to proceed.
 
-### ADR rules
-- Create an ADR only for a significant, durable architectural decision, never for routine implementation choices. Read existing ADRs first.
-- Location and name: `.aidd/adr/ADR-NNNN-<kebab-title>.md`, from `templates/ADR.template.md` in this skill directory. NNNN is the highest existing number plus one (0001 if none).
-- The Orchestrator writes the ADR (or asks `aidd-implementer` to draft it at a given path). Write it BEFORE staging so it is reviewed and committed with the slice that embodies the decision. An ADR decided before the first slice (for example at Big Picture time) may go in the S-001 commit or its own `docs(adr): ...` commit.
-- Accepted ADRs are historical records: supersede, never rewrite.
+### Architecture Decision Gate (Conditional ADR)
+ADRs are optional, durable records of significant architectural decisions, not mandatory workflow artifacts. The Orchestrator owns the gate and ADR persistence; `aidd-planner` identifies candidates but never creates ADRs.
+
+Create an ADR only when both gates pass:
+1. Architectural significance: the decision materially affects system structure or responsibility boundaries, important quality attributes (security, performance, availability), long-term technical constraints or lock-in, or external contracts and data compatibility.
+2. Recording value: the decision is costly to change or hard to reverse, rejected alternatives or trade-offs matter to future contributors, and the rationale cannot be adequately recovered from code, tests, configuration, or established conventions.
+
+Do not create ADRs for routine implementation choices, local refactoring, UI changes, bug fixes, or decisions already expressed by executable code and repository conventions. Never write placeholder or empty ADRs and never document the absence of candidates. If the verdict is ambiguous, ask the user.
+
+Timing: create the ADR when the decision is settled, before implementation that embodies it begins. If a significant decision emerges during implementation, pause the affected implementation, resolve the decision through this gate (asking the user if needed), write the ADR, then resume. Commit the ADR with the slice that implements it, or in its own `docs(adr): ...` commit when it was decided before the first slice. Step 11.2 stays as the safety net for an approved decision whose ADR is still missing at staging time.
+
+Location and name: `.aidd/adr/ADR-NNNN-<kebab-title>.md`, from `templates/ADR.template.md` in this skill directory. NNNN is the highest existing number plus one (0001 if none). The Orchestrator writes the ADR (or asks `aidd-implementer` to draft it at a given path).
+
+Lifecycle: read relevant existing ADRs before deciding. Accepted ADRs are immutable historical records: a changed decision requires a new ADR that supersedes the previous one; never rewrite an accepted ADR.
+
+Enforcement: translate mechanically enforceable architectural constraints into tests, lint rules, or dependency checks whenever practical. ADRs preserve rationale and trade-offs; executable checks enforce constraints. Not every ADR is enforceable (for example, why one database was chosen over another); the ADR keeps that rationale.
 
 ### WORK.md
 `.aidd/WORK.md` is temporary, Git-ignored, never staged, and the only active initiative document. It must contain everything needed to resume after context loss, including the Exploration Summary and the Verification Commands, because conversation history is not a reliable store. Update it at every phase boundary.
@@ -55,7 +66,7 @@ Never commit. Leave working-tree changes in place (never reset, clean, stash, or
 
 1. **IDEA_INTAKE.** Establish intent, expected behavior, constraints, non-goals, and success conditions. Ask only necessary questions. If `.aidd/WORK.md` already exists, stop and ask: resume it (use the Resume procedure) or archive it first.
 2. **CODEBASE_EXPLORATION.** Must precede planning. Delegate a read-only task to `aidd-explorer` covering: structure and entry points; relevant modules, user flows, data flows; architecture and integration boundaries; dependencies and conventions; tests and the real build/lint/type-check/test commands; reusable components; risks and unknowns. For greenfield repos the report must say so and cover manifests/tooling instead. Require file paths and symbols, with facts separated from hypotheses.
-3. **MACRO_DOD_AND_BIG_PICTURE.** Delegate to `aidd-planner` with the clarified idea, the explorer report, relevant ADRs, and conventions. Expect vision, scope/non-goals, measurable Macro DoD (each criterion with a verification method), architecture direction, risks, open questions, high-level roadmap, ADR candidates.
+3. **MACRO_DOD_AND_BIG_PICTURE.** Delegate to `aidd-planner` with the clarified idea, the explorer report, relevant ADRs, and conventions. Expect vision, scope/non-goals, measurable Macro DoD (each criterion with a verification method), architecture direction, risks, open questions, high-level roadmap, and architectural decision candidates. Apply the Architecture Decision Gate to the candidates; include only warranted ADRs in the approval discussion.
 4. **USER_APPROVAL.** Present the Big Picture and Macro DoD for approval. No branch before approval.
 5. **INIT_WORK_FILE.** Create `.aidd/WORK.md` from `templates/WORK.template.md` in this skill directory. Fill Objective, Macro DoD, Big Picture, Exploration Summary, and Verification Commands (exact commands from the explorer report, confirmed against manifests). Before writing it, confirm the project ignores it: `git check-ignore -q .aidd/WORK.md` must exit 0. If it does not, add `.aidd/WORK.md` and `.aidd/archive/` to the project's `.gitignore` (or `.git/info/exclude` when the user does not want the ignore committed) and report that you did.
 6. **CREATE_INITIATIVE_BRANCH.** Confirm the base branch; check `git status --short` and the current branch; protect pre-existing user changes; create exactly one branch (`feature|bugfix|refactor|chore/<short-description>`). Never overwrite an existing branch. If a switch could affect uncommitted work, stop and ask. Fill the Initiative section of WORK.md.
@@ -65,7 +76,7 @@ Never commit. Leave working-tree changes in place (never reset, clean, stash, or
 10. **VERIFY_SLICE.** Set `VERIFYING`. The Orchestrator itself runs the required checks (build, lint, type-check, tests, and Playwright scenarios for browser-observable criteria) and records command, result, and evidence in WORK.md. Do not infer success from an agent's claim. A failed mandatory check means `FAILED`; an unavailable one means `BLOCKED`.
 11. **STAGE_AND_REVIEW.** In this order:
     1. `git status --short` (this reveals untracked new files) and the complete unstaged diff.
-    2. Write the ADR now if the slice embodies an architectural decision.
+    2. If an approved architectural decision is embodied by this slice and its ADR does not yet exist, create the ADR now (Architecture Decision Gate).
     3. Stage explicit paths belonging to the slice (`git add -- <paths>`).
     4. `git diff --cached --stat` and `git diff --cached`; confirm nothing unrelated, no secrets or local config, no generated artifacts, no `.aidd/WORK.md`, no `.aidd/archive/`.
     5. Record the staged tree hash: `git write-tree` (call it T).

@@ -48,7 +48,7 @@ Return:
 5. High-level roadmap / capability sequence
 6. Risks and constraints
 7. Assumptions and open questions
-8. Architectural decisions that may warrant ADRs
+8. Architectural decision candidates (if any). For each candidate: the decision, its architectural significance, long-term consequences and reversibility, rationale that cannot be recovered from code, tests, configuration, or existing conventions, and meaningful alternatives considered. Do not manufacture candidates; if none exist, state "No ADR candidates" explicitly. The Orchestrator owns the Architecture Decision Gate and ADR persistence; never create or modify ADR files.
 9. Likely user-approval triggers ahead (new dependencies, migrations, public API changes, security-sensitive areas)
 
 The Orchestrator owns user approval and persistence.

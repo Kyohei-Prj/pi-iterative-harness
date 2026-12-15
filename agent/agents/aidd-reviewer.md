@@ -33,6 +33,7 @@ You have no Git access. If the packet is missing, truncated, or inconsistent (fo
 5. Assess whether tests meaningfully cover the changed behavior.
 6. Identify missing or misleading verification evidence.
 7. For browser-observable criteria you may verify behavior yourself with Playwright (localhost only, no real credentials). Follow `mcp-tools`.
+8. Architectural consistency: check the implementation against relevant accepted ADRs and flag material divergence; check that mechanically enforceable ADR constraints are covered by automated checks where the repository has them. Never require a new ADR for a routine implementation choice — report divergence and let the Orchestrator decide.
 
 ## Rules
 

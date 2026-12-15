@@ -1,31 +1,22 @@
 <!-- File name: .aidd/adr/ADR-NNNN-<kebab-title>.md  (NNNN = highest existing number + 1) -->
+<!-- Keep to about one page. Supersede, never rewrite: set this file's Status to Superseded and let the new ADR reference it. -->
 # ADR-NNNN: <Decision title>
 
 - **Status:** Proposed | Accepted | Superseded | Deprecated
 - **Date:** YYYY-MM-DD
-- **Decision makers:** <roles or team, if applicable>
-- **Slice / initiative:** <S-NNN or branch name, if applicable>
 
 ## Context
 
-<What forces, constraints, requirements, or problem make this decision necessary?>
+<Why is this decision necessary? Forces, constraints, and requirements only — never restate what the code or configuration already shows.>
 
 ## Decision
 
-<State the decision clearly and specifically.>
+<What was decided, and why. Include the key rationale; no implementation details or class structure.>
 
 ## Consequences
 
-### Positive
-- <benefit>
+<Important benefits, trade-offs, risks, and constraints this decision creates.>
 
-### Negative / Trade-offs
-- <cost, limitation, or risk>
+## Alternatives
 
-## Alternatives Considered
-
-- <alternative and why it was not selected>
-
-## Supersedes / Superseded by
-
-- <ADR references, if applicable>
+<Optional. Only meaningful alternatives that were actually considered, and why each was not selected.>
