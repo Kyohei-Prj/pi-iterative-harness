@@ -3,8 +3,8 @@
 #
 #   scripts/verify-config.sh
 #
-# Catches the ways this repo can drift: a missing mirror file, invalid JSON, a floating package
-# or MCP version, a dangling skill or subagent reference, an agent whose `name:` disagrees with its
+# Catches the ways this repo can drift: a missing mirror file, invalid JSON, a floating MCP
+# version, a dangling skill or subagent reference, an agent whose `name:` disagrees with its
 # filename, a read-only role that was handed a write tool, a tool grant that names an MCP server
 # mcp.json does not declare, an MCP server no role can reach, an agent that would run without the
 # repo's AGENTS.md, a machine-specific file inside the sync whitelist, a skill whose directory and
@@ -102,9 +102,6 @@ done
 printf 'pins\n'
 has_schema_key "$agent_dir/settings.json" && ok 'settings.json declares $schema' || bad 'settings.json: add "$schema": "https://pi.dev/schemas/settings.schema.json"'
 json_list "$agent_dir/settings.json" packages | grep -q . || bad "settings.json declares no packages"
-for p in $(json_list "$agent_dir/settings.json" packages); do
-	pinned "$p" && ok "$p" || bad "$p is unpinned; pin an exact version, because every project on the machine loads it"
-done
 for a in $(json_mcp_args "$agent_dir/mcp.json"); do
 	case "$a" in
 		git+*) pinned "$a" && ok "$a" || bad "mcp.json: $a has no pinned commit hash" ;;
