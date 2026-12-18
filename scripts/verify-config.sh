@@ -6,8 +6,9 @@
 # Catches the ways this repo can drift: a missing mirror file, invalid JSON, a floating MCP
 # version, a dangling skill or subagent reference, an agent whose `name:` disagrees with its
 # filename, a read-only role that was handed a write tool, a tool grant that names an MCP server
-# mcp.json does not declare, an MCP server no role can reach, an agent that would run without the
-# repo's AGENTS.md, a machine-specific file inside the sync whitelist, a skill whose directory and
+# mcp.json does not declare, an MCP server no role can reach, a role whose documented MCP grant
+# contradicts the mcp-tools role matrix, an agent that would run without the repo's AGENTS.md, a
+# machine-specific file inside the sync whitelist, a skill whose directory and
 # `name:` disagree, a bundled template that moved, or a secret file that slipped into the mirror.
 set -eu
 
@@ -72,12 +73,41 @@ sync_managed_files() { sed -n 's/^config_files="\([^"]*\)".*/\1/p' "$repo_dir/sc
 
 writer_tools='bash edit write'
 
+# The documented grants. A table that contradicts the frontmatter tells a role it may call a tool it
+# cannot reach, so the three binary MCP columns are checked against each agent's `tools:` allowlist.
+role_matrix=$agent_dir/skills/mcp-tools/SKILL.md
+matrix_servers='context7 deepwiki playwright'
+
 # $1 = a tools allowlist; prints the writer tools the role is missing.
 missing_writer_tools() {
 	for w in $writer_tools; do printf '%s' "$1" | tr ',' ' ' | grep -qw -- "$w" || printf '%s ' "$w"; done
 }
 
 subagent_names() { for a in "$agent_dir"/agents/*.md; do field "$a" name; done; }
+
+# $1 = a role name; prints its row from the role matrix, empty when it has none.
+matrix_row() { awk -F'|' -v r="$1" '$2 == " "r" " { print }' "$role_matrix"; }
+
+# $1 = a matrix row, $2 = the 1-based column; prints yes or no, ignoring the cell's qualifiers.
+matrix_verdict() { printf '%s' "$1" | awk -F'|' -v c=$2 '{ gsub(/^[ \t]+|[ \t]+$/, "", $c); print ($c ~ /^yes/) ? "yes" : "no" }'; }
+
+# $1 = a tools allowlist, $2 = a server; yes when the allowlist actually grants that server.
+grants_server() { printf '%s' "$1" | grep -Eq "mcp:$2( |,|$)"; }
+
+# One server's cell; the matrix columns are Role | Serena | Context7 | DeepWiki | Playwright.
+check_matrix_cell() {
+	want=$(grants_server "$2" "$3" && echo yes || echo no)
+	got=$(matrix_verdict "$4" "$5")
+	test "$want" = "$got" || bad "$1: tools grant mcp:$3 ($want) but the mcp-tools matrix says $got"
+}
+
+# $1 = a role name, $2 = its tools allowlist; every MCP cell of its matrix row must match reality.
+check_role_matrix() {
+	row=$(matrix_row "$1")
+	test -n "$row" || { bad "$1: no row for it in the mcp-tools role matrix"; return 0; }
+	i=4
+	for s in $matrix_servers; do check_matrix_cell "$1" "$2" "$s" "$row" "$i"; i=$((i + 1)); done
+}
 
 # The procedure's own text — the workflow skill and the prompt templates that invoke it — held in the
 # script's positional parameters, because POSIX sh has no arrays and this script takes no arguments.
@@ -130,7 +160,10 @@ for a in "$agent_dir"/agents/*.md; do
 	name=$(field "$a" name)
 	[ -n "$name" ] || bad "$a: missing name"
 	[ "$(basename -- "$a" .md)" = "$name" ] && ok "agent $name" || bad "$a: name '$name' disagrees with the filename"
-	case $(field "$a" tools) in '' | inherit) bad "$a: tools must name an explicit allowlist" ;; *) ok "$name tools: $(field "$a" tools)" ;; esac
+	case $(field "$a" tools) in '' | inherit) bad "$a: tools must name an explicit allowlist" ;; *)
+		ok "$name tools: $(field "$a" tools)"
+		check_role_matrix "$name" "$(field "$a" tools)" ;;
+	esac
 	case "$name" in
 		aidd-implementer) missing=$(missing_writer_tools "$(field "$a" tools)"); test -z "$missing" && ok "$name holds the writer tools" || bad "$a: only the implementer edits code, so its tools must include $writer_tools but it lacks $missing" ;;
 		*) check_read_only "$a" "$name" ;;
@@ -165,7 +198,7 @@ printf 'workflow safety contracts\n'
 workflow=$agent_dir/skills/aidd-workflow/SKILL.md
 work_template=$agent_dir/skills/aidd-workflow/templates/WORK.template.md
 resume_prompt=$agent_dir/prompts/resume-workflow.md
-for phrase in 'PRE-AUTONOMY APPROVAL GATE' 'Autonomy: APPROVED' 'strict policy' 'FAILED/BLOCKED' 'complete staged diff' 'without asking the user to re-approve'; do
+for phrase in 'PRE-AUTONOMY APPROVAL GATE' 'Autonomy: APPROVED' 'strict policy' 'FAILED/BLOCKED' 'complete staged diff' 'without asking the user to re-approve' 'the working tree still matches what you staged' 'round 1 is the initial review'; do
 	grep -Fq -- "$phrase" "$workflow" && ok "workflow contains: $phrase" || bad "workflow missing safety contract: $phrase"
 done
 grep -Fq -- 'Approval policy: `STRICT`' "$work_template" && ok 'WORK template records strict approval policy' || bad 'WORK template must record strict approval policy'

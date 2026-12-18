@@ -36,13 +36,16 @@ Use to verify browser-observable acceptance criteria and end-to-end flows.
 
 ## Role matrix
 
-Each row is what that agent's `tools:` grant actually gives it, not only what it should do: `scripts/verify-config.sh` fails when the frontmatter and this table disagree.
+Each row is what that agent's `tools:` grant actually gives it, not only what it should do. The three
+MCP columns are checked: `scripts/verify-config.sh` fails when an agent's frontmatter and its row
+disagree about Context7, DeepWiki, or Playwright. The Serena column and the Orchestrator row are prose,
+so they are not machine-checked — verify them by hand when you change a grant.
 
 | Role | Serena | Context7 | DeepWiki | Playwright |
 |---|---|---|---|---|
 | Orchestrator | read-only | yes | yes | yes (verification) |
 | aidd-explorer | read-only | yes | yes | no |
 | aidd-planner | read-only | yes | yes | no |
-| aidd-slicer | read-only | yes | no | no |
+| aidd-slicer | read-only | yes | yes | no |
 | aidd-implementer | read + in-scope edits | yes | yes | yes (own checks, localhost) |
-| aidd-reviewer | read-only | yes | no | yes (independent verification, localhost) |
+| aidd-reviewer | read-only | yes | yes | yes (independent verification, localhost) |

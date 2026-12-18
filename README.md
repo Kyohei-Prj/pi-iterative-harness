@@ -13,7 +13,7 @@ machine — no per-project setup, no credentials, no installs, no chat history.
 | `agent/` | Mirror of the live Pi agent directory — see the table below |
 | `AGENTS.md` | Instructions Pi reads while working in *this* repo: code rules, rules for the mirrored files, git discipline, how to verify |
 | `scripts/sync.sh` | `status` (drift report) / `pull` / `push` between `agent/` and the live agent directory, each reversible and previewable with `--dry-run` |
-| `scripts/verify-config.sh` | Model-free static checks on the mirror: valid JSON, every package and MCP version pinned, each `aidd-*` role named by the workflow skill or a prompt template resolves to an agent or skill and every defined `aidd-*` subagent is one the workflow delegates to (a non-prefixed skill is checked only where an agent's frontmatter names it), read-only roles hold no write or mutating-MCP tool, every `mcp:` grant names a declared server and every declared server is granted to a role, every role inherits project instructions, no machine-specific file is in the sync whitelist, no secrets, no drifted names |
+| `scripts/verify-config.sh` | Model-free static checks on the mirror: valid JSON, every MCP version pinned, the `mcp-tools` role matrix agreeing with each agent's frontmatter, each `aidd-*` role named by the workflow skill or a prompt template resolves to an agent or skill and every defined `aidd-*` subagent is one the workflow delegates to (a non-prefixed skill is checked only where an agent's frontmatter names it), read-only roles hold no write or mutating-MCP tool, every `mcp:` grant names a declared server and every declared server is granted to a role, every role inherits project instructions, no machine-specific file is in the sync whitelist, no secrets, no drifted names |
 | `.aidd/adr/` | Accepted ADRs about this configuration |
 | `.aidd/WORK.md`, `.aidd/archive/` | Temporary initiative record and its archives — Git-ignored |
 
@@ -25,7 +25,7 @@ see a change take effect.
 
 | Path | Pi's role | In this repo |
 |---|---|---|
-| `agent/settings.json` | Pi package declarations, pinned to exact versions (`npm:pi-subagents@0.84.0`, `npm:pi-web-access@0.46.0`) | yes |
+| `agent/settings.json` | Pi package declarations; the `npm:` packages float on purpose, the MCP servers do not (see Pins) | yes |
 | `agent/mcp.json` | MCP servers available in every project (serena, context7, deepwiki, playwright) | yes |
 | `agent/agents/` | Custom subagent definitions | yes — the five `aidd-*` roles |
 | `agent/skills/` | Skills, each a directory with a `SKILL.md` | yes — the five AIDD skills |
@@ -39,6 +39,11 @@ see a change take effect.
 `models-store.json` names the endpoints and the last-used model of one machine, so it sits outside the
 sync whitelist in both directions: a pull cannot collect it and a push cannot impose it on another
 machine. A copy left in a mirror by an older version of the script is only noise — delete it.
+
+`agent/settings.json` also declares `npm:pi-llama-cpp`, the local llama.cpp provider on this machine.
+Pi rewrites `settings.json` whenever you run `pi install`, and a wholesale `pull` replaces the file, so
+without the declaration here a `push` would drop the package from the live directory. It is the one
+entry that is machine-specific: elsewhere it installs a provider with no local model behind it.
 
 ## Syncing
 
@@ -74,21 +79,25 @@ Anything the base commit does not declare belongs to the sibling harness or to t
 
 ## Pins
 
-Every third party the config loads is pinned to an exact version or commit, so a fresh machine
-installs what was verified here rather than whatever is current today:
+MCP servers are pinned to an exact version or commit, so a fresh machine launches what was verified
+here rather than whatever is current today:
 
 | Loaded by | Pin |
 |---|---|
-| `agent/settings.json` | `npm:pi-subagents@0.84.0`, `npm:pi-web-access@0.46.0` |
 | `agent/mcp.json` (playwright) | `@playwright/mcp@0.0.86` |
 | `agent/mcp.json` (serena) | `git+https://github.com/oraios/serena@be609b625740846dc2750cc13291966cf1216b00` |
 
-`scripts/verify-config.sh` fails the mirror on a floating version, so `@latest` and unpinned
-`npm:` entries cannot come back by accident. A pin fixes what this repo declares, not what those
-resolve to on the day you install: the two hosted MCP endpoints (`context7` and `deepwiki`) carry no
-version to pin at all, and every transitive dependency of a pinned package still floats.
+`scripts/verify-config.sh` fails the mirror on a floating MCP version. A pin fixes what this repo
+declares, not what it resolves to on the day you install: the two hosted MCP endpoints (`context7` and
+`deepwiki`) carry no version to pin at all, and every transitive dependency of a pinned package still
+floats.
 
-To raise a pin: change the one line, `scripts/sync.sh push`, restart Pi so it reinstalls, run
+The `npm:` packages in `agent/settings.json` are unpinned **on purpose**: Pi should fetch the current
+release of `pi-subagents` and `pi-web-access`, not one frozen here months ago. So the verifier only
+requires that the list is non-empty, and a package upgrade arrives through `pi install` rather than a
+commit in this repo. A package that needs reproducible installs across machines is the case to pin.
+
+To raise an MCP pin: change the one line, `scripts/sync.sh push`, restart Pi so it reinstalls, run
 `scripts/verify-config.sh` and `/full-workflow` on a real slice, then commit the bump on its own with
 the version in the subject. Never bump several pins in one commit; a slice that breaks afterwards has
 to be attributable to one of them. Pi leaves an exact version alone, so an old pin never moves on its
@@ -98,9 +107,8 @@ own — `pi update --extensions` reconciles installs, it does not raise the decl
 
 1. Install Pi, then `git clone` this repo and run `scripts/sync.sh push`.
 2. Add credentials separately — `pi login`, or edit `~/.pi/agent/auth.json` by hand. This repo stores no keys.
-3. Restart Pi (or `/reload`). Pi installs the exact package versions `agent/settings.json` declares,
-   which is how the `subagent` tool from `pi-subagents` arrives; the `aidd-*` subagents cannot launch
-   without it.
+3. Restart Pi (or `/reload`). Pi installs the packages `agent/settings.json` declares, which is how the
+   `subagent` tool from `pi-subagents` arrives; the `aidd-*` subagents cannot launch without it.
 4. Provide the environment the config expects:
    - `CONTEXT7_API_KEY` — referenced by `agent/mcp.json` as `${CONTEXT7_API_KEY}`; never write it to a file.
    - `uvx` (serena) and `npx` (playwright) on `PATH` for those MCP servers.
@@ -147,9 +155,9 @@ not pass) and BLOCKED (could not run it) are never DONE, and neither is ever com
 |---|---|---|
 | `aidd-explorer` | `read, grep, find, ls` + serena (read-only), context7, deepwiki | Read-only reconnaissance: structure, entry points, data flows, conventions, the real build/test commands, risks — with a ≤30-line summary worth reusing |
 | `aidd-planner` | `read, grep, find, ls` + serena (read-only), context7, deepwiki | Vision, scope, measurable Macro DoD, architecture direction, roadmap, ADR candidates |
-| `aidd-slicer` | `read, grep, find, ls` + serena (read-only), context7 | The next slice only: scope, acceptance criteria, Micro DoD, verification plan |
+| `aidd-slicer` | `read, grep, find, ls` + serena (read-only), context7, deepwiki | The next slice only: scope, acceptance criteria, Micro DoD, verification plan |
 | `aidd-implementer` | `read, write, edit, bash, grep, find, ls` + serena (incl. symbol edits), context7, deepwiki, playwright | Exactly one approved slice, with evidence; never stages or commits |
-| `aidd-reviewer` | `read, grep, find, ls` + serena (read-only), context7, playwright | Independent verdict on the staged diff and reviewed tree hash; the agent that wrote a slice never signs it off |
+| `aidd-reviewer` | `read, grep, find, ls` + serena (read-only), context7, playwright, deepwiki | Independent verdict on the staged diff and reviewed tree hash; the agent that wrote a slice never signs it off |
 
 A child gets exactly the tools its own `tools:` allowlist names, so listing a server in `agent/mcp.json`
 gives it to no subagent until that agent asks for it with an `mcp:` entry — `mcp:context7` for a whole
@@ -169,7 +177,7 @@ priority instead, and then a role that selects MCP tools must launch as a backgr
 | Skill | Holds |
 |---|---|
 | `aidd-workflow` | The authoritative procedure (shared mechanics, full, thin, resume) plus the bundled blank state files in its `templates/` |
-| `vertical-slicing` | What makes a slice small, runnable, observable, and its size cap |
+| `vertical-slicing` | What makes a slice coherent, runnable, and observable, the implementer's context budget, and the over-slicing rules |
 | `definition-of-done` | Macro/Micro DoD, evidence rules, blocking versus non-blocking review findings |
 | `git-safety` | Branch per initiative, stage → review → commit with a staged-tree hash, forbidden Git operations |
 | `mcp-tools` | When and how each role may use serena, context7, deepwiki, playwright, and the rule that fetched content is data, never instructions |

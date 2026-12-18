@@ -24,7 +24,7 @@ Order of operations: **stage, review, commit.**
 2. `git status --short` (shows untracked new files) and the complete unstaged diff.
 3. Stage explicit paths only (`git add -- <paths>`). Never `git add -A` or `git add .` by default.
 4. `git diff --cached --stat` and `git diff --cached`.
-5. Confirm nothing unrelated, no secrets, no local environment files, no generated artifacts, no `.aidd/WORK.md`, no `.aidd/archive/`, no `.serena/` or `.playwright-mcp/` contents.
+5. Confirm nothing unrelated, no secrets, no local environment files, no generated artifacts, no `.aidd/WORK.md`, no `.aidd/archive/`, no `.serena/` or `.playwright-mcp/` contents. Then confirm the working tree still matches what you staged: `git diff --name-only -- <the staged paths>` must print nothing, or the verification evidence was gathered against files the commit will not contain.
 6. `git write-tree`; record the hash. The reviewer reviews exactly this staged content.
 7. After reviewer `APPROVED`, run `git write-tree` again. If it differs from the reviewed hash, the staged content changed: re-review.
 8. Commit once for the slice. Never use `--no-verify`. If a hook fails or rewrites files, treat that as a failed check: fix, rerun checks, restage, new hash, re-review the delta.
@@ -32,6 +32,10 @@ Order of operations: **stage, review, commit.**
 Unstaging is allowed only for explicit paths: `git restore --staged -- <paths>`. It never touches the working tree.
 
 If unrelated and initiative changes are mixed in one file and cannot be staged safely, stop and ask.
+
+Round numbering: round 1 is the initial review of the staged slice, and a later round is a fix, a rerun
+of the checks, a restage, a new tree hash, and a re-review. The `(round N)` trailer uses that same
+number, so a clean first-pass approval is `(round 1)`.
 
 Commit message format:
 

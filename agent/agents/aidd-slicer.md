@@ -33,7 +33,7 @@ The current `.aidd/WORK.md` (including its Exploration Summary and Verification 
 
 - Do not implement code or modify files.
 - Plan only the next slice in implementation detail.
-- Respect the slice size cap from `vertical-slicing`. If the work does not fit, split it and plan only the first part.
+- Estimate the **implementer's** peak context occupancy for the slice and report it against the target and hard ceiling in `vertical-slicing`, naming the assumed model and window. If it reaches the ceiling, split at a behavioral boundary and plan only the first part; never split one behavior along technical layers just to shrink the number.
 - Prefer runnable, independently verifiable behavior over horizontal layer-only work.
 - Avoid speculative abstractions and unrelated refactoring.
 - Do not weaken acceptance criteria to accommodate implementation difficulty.
@@ -55,7 +55,7 @@ Return:
 - Verification commands and scenarios (grounded in the repository)
 - Micro DoD checklist
 - Approval triggers hit (or "none")
-- Size estimate (files/areas, rough diff size)
+- Size estimate (files/areas, plus the implementer's estimated peak context occupancy with the assumed model and window size)
 - Risks and assumptions
 - Expected files/areas, if known
 
