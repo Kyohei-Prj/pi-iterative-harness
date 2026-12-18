@@ -122,7 +122,7 @@ entry points, and each one loads that skill instead of restating it:
 |---|---|
 | `/full-workflow <idea>` | The 15-step initiative workflow: exploration, Big Picture, approval, branch, baseline, then slice loops |
 | `/thin-workflow <change>` | The short path for a localized fix or small change, with the same DoD, review, and commit gates |
-| `/resume-workflow` | Reconciles `.aidd/WORK.md` with the branch after an interruption, a new session, or a `/compact` |
+| `/resume-workflow` | Reconciles `.aidd/WORK.md` with Git after a process interruption or in a new session; resumes autonomously only with recorded approval and a safe next action |
 
 Four principles keep the documentation footprint minimal:
 
@@ -130,6 +130,8 @@ Four principles keep the documentation footprint minimal:
 2. ADRs preserve significant architectural rationale that code cannot recover.
 3. Executable constraints (tests, lint, dependency checks) are preferred over descriptive rules.
 4. Document only what is valuable to preserve; never duplicate what the code already expresses.
+
+The full workflow includes a required pre-autonomy approval gate before step 8. Under the strict policy, the user resolves all known open questions and approval-trigger decisions once, then explicitly approves a bounded execution envelope. The Orchestrator plans and completes the remaining slices without per-slice approval while each slice remains inside that envelope. Any newly discovered approval trigger, scope ambiguity, FAILED/BLOCKED slice, or unsafe Git state pauses execution. WORK.md stores the approval envelope and a durable checkpoint after each commit. Compaction is not a process-restart guarantee; `/resume-workflow` reconciles WORK.md with Git and resumes autonomously only when approval and a safe next action are unambiguous.
 
 The Orchestrator — the primary Pi agent — is the only agent that runs the procedure, stages, and
 commits. Every delegated task is a self-contained packet, because children start in fresh context.

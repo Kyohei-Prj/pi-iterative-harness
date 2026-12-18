@@ -31,6 +31,33 @@
 | Unit tests | `<cmd>` | |
 | Integration / e2e | `<cmd>` | |
 
+## Autonomy Approval
+
+- Autonomy: `NOT_APPROVED`  <!-- NOT_APPROVED | APPROVED | PAUSED | REVOKED -->
+- Approval policy: `STRICT`
+- Approved by user: <date / conversation reference>
+- Approved scope: <objective, Macro DoD, Big Picture, roadmap version>
+- Approved decisions: <known trigger decisions explicitly resolved>
+- Explicit exclusions / limits: <what is not authorized>
+- Outstanding approval questions: <none | exact questions; execution must pause if non-empty>
+
+## High-Level Roadmap
+
+| Order | Slice | Outcome | Dependencies | Approval status | Status |
+|---|---|---|---|---|---|
+| 1 | S-001 | <outcome> | — | CLEAR / APPROVED / PENDING | PLANNED |
+
+## Execution Checkpoint
+
+- Last checkpoint: <timestamp / phase>
+- Last completed slice: <slice ID / commit, or none>
+- Current safe next action: <one precise action>
+- Git HEAD: <hash>
+- Branch: <branch>
+- Index tree: <git write-tree hash>
+- Working tree: <clean / concise expected changes>
+- Recovery notes: <uncertainty or none>
+
 ## Initiative
 
 - Branch: `<branch-name>`

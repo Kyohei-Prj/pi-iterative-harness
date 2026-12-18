@@ -161,6 +161,17 @@ for p in "$agent_dir"/prompts/*.md; do
 	[ -n "$(field "$p" description)" ] && ok "/$(basename -- "$p" .md)" || bad "$p: missing description"
 done
 
+printf 'workflow safety contracts\n'
+workflow=$agent_dir/skills/aidd-workflow/SKILL.md
+work_template=$agent_dir/skills/aidd-workflow/templates/WORK.template.md
+resume_prompt=$agent_dir/prompts/resume-workflow.md
+for phrase in 'PRE-AUTONOMY APPROVAL GATE' 'Autonomy: APPROVED' 'strict policy' 'FAILED/BLOCKED' 'complete staged diff' 'without asking the user to re-approve'; do
+	grep -Fq -- "$phrase" "$workflow" && ok "workflow contains: $phrase" || bad "workflow missing safety contract: $phrase"
+done
+grep -Fq -- 'Approval policy: `STRICT`' "$work_template" && ok 'WORK template records strict approval policy' || bad 'WORK template must record strict approval policy'
+grep -Fq -- 'Autonomy: `NOT_APPROVED`' "$work_template" && ok 'WORK template defaults autonomy to not approved' || bad 'WORK template must default autonomy to NOT_APPROVED'
+grep -Fq -- 'resume autonomously' "$resume_prompt" && ok 'resume prompt supports approved autonomous recovery' || bad 'resume prompt missing autonomous recovery rule'
+
 printf 'delegations\n'
 for ref in $(referenced_roles "$@"); do
 	if [ -f "$agent_dir/agents/$ref.md" ] || grep -qx -- "$ref" "$skill_names"; then ok "$ref resolves"; else bad "$ref: named by the workflow but no such agent or skill"; fi
