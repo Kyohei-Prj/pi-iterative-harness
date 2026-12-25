@@ -3,9 +3,9 @@
 #
 #   scripts/verify-config.sh
 #
-# Catches the ways this repo can drift: a missing mirror file, invalid JSON, a floating MCP
-# version, a dangling skill or subagent reference, an agent whose `name:` disagrees with its
-# filename, a read-only role that was handed a write tool, a tool grant that names an MCP server
+# Catches the ways this repo can drift: a missing mirror file, invalid JSON, a dangling skill or
+# subagent reference, an agent whose `name:` disagrees with its filename, a read-only role that was
+# handed a write tool, a tool grant that names an MCP server
 # mcp.json does not declare, an MCP server no role can reach, a role whose documented MCP grant
 # contradicts the mcp-tools role matrix, an agent that would run without the repo's AGENTS.md, a
 # machine-specific file inside the sync whitelist, a skill whose directory and
@@ -32,16 +32,6 @@ json_parses() {
 json_list() {
 	node -e 'for (const v of JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]] ?? []) console.log(v)' "$1" "$2" 2>/dev/null
 }
-
-json_mcp_args() {
-	node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).mcpServers ?? {}; for (const s of Object.values(m)) for (const a of s.args ?? []) console.log(a)' "$1" 2>/dev/null
-}
-
-# A pin is an exact version or an immutable commit; a range or a tag name can still move.
-pinned() { printf '%s' "$1" | grep -Eq '(@|\+)([0-9]+\.[0-9]+\.[0-9]+|[0-9a-f]{7,40})$'; }
-
-# $1 = an http-shaped MCP arg; true when it points at a source archive rather than an endpoint.
-http_source_archive() { printf '%s' "$1" | grep -Eq '\.tar\.gz|\.tgz|/archive/|refs/heads/'; }
 
 has_schema_key() {
 	node -e 'process.exit(typeof JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).$schema === "string" ? 0 : 1)' "$1" 2>/dev/null
@@ -129,16 +119,9 @@ for f in "$agent_dir"/*.json; do
 	json_parses "$f" && ok "$(basename -- "$f") parses" || bad "$(basename -- "$f") is not valid JSON"
 done
 
-printf 'pins\n'
+printf 'settings\n'
 has_schema_key "$agent_dir/settings.json" && ok 'settings.json declares $schema' || bad 'settings.json: add "$schema": "https://pi.dev/schemas/settings.schema.json"'
 json_list "$agent_dir/settings.json" packages | grep -q . || bad "settings.json declares no packages"
-for a in $(json_mcp_args "$agent_dir/mcp.json"); do
-	case "$a" in
-		git+*) pinned "$a" && ok "$a" || bad "mcp.json: $a has no pinned commit hash" ;;
-		http* | *//*) http_source_archive "$a" && bad "mcp.json: $a is a source archive, not an endpoint; a tarball from a branch moves, so point at an endpoint or a pinned commit" || : ;;
-		*@*) pinned "$a" && ok "$a" || bad "mcp.json: $a floats; pin an exact version" ;;
-	esac
-done
 
 printf 'skills\n'
 skill_names=$(mktemp)

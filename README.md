@@ -13,7 +13,7 @@ machine — no per-project setup, no credentials, no installs, no chat history.
 | `agent/` | Mirror of the live Pi agent directory — see the table below |
 | `AGENTS.md` | Instructions Pi reads while working in *this* repo: code rules, rules for the mirrored files, git discipline, how to verify |
 | `scripts/sync.sh` | `status` (drift report) / `pull` / `push` between `agent/` and the live agent directory, each reversible and previewable with `--dry-run` |
-| `scripts/verify-config.sh` | Model-free static checks on the mirror: valid JSON, every MCP version pinned, the `mcp-tools` role matrix agreeing with each agent's frontmatter, each `aidd-*` role named by the workflow skill or a prompt template resolves to an agent or skill and every defined `aidd-*` subagent is one the workflow delegates to (a non-prefixed skill is checked only where an agent's frontmatter names it), read-only roles hold no write or mutating-MCP tool, every `mcp:` grant names a declared server and every declared server is granted to a role, every role inherits project instructions, no machine-specific file is in the sync whitelist, no secrets, no drifted names |
+| `scripts/verify-config.sh` | Model-free static checks on the mirror: valid JSON, the `mcp-tools` role matrix agreeing with each agent's frontmatter, each `aidd-*` role named by the workflow skill or a prompt template resolves to an agent or skill and every defined `aidd-*` subagent is one the workflow delegates to (a non-prefixed skill is checked only where an agent's frontmatter names it), read-only roles hold no write or mutating-MCP tool, every `mcp:` grant names a declared server and every declared server is granted to a role, every role inherits project instructions, no machine-specific file is in the sync whitelist, no secrets, no drifted names |
 | `.aidd/adr/` | Accepted ADRs about this configuration |
 | `.aidd/WORK.md`, `.aidd/archive/` | Temporary initiative record and its archives — Git-ignored |
 
@@ -25,7 +25,7 @@ see a change take effect.
 
 | Path | Pi's role | In this repo |
 |---|---|---|
-| `agent/settings.json` | Pi package declarations; the `npm:` packages float on purpose, the MCP servers do not (see Pins) | yes |
+| `agent/settings.json` | Pi package declarations; every loaded version floats on purpose (see Versions) | yes |
 | `agent/mcp.json` | MCP servers available in every project (serena, context7, deepwiki, playwright) | yes |
 | `agent/agents/` | Custom subagent definitions | yes — the five `aidd-*` roles |
 | `agent/skills/` | Skills, each a directory with a `SKILL.md` | yes — the five AIDD skills |
@@ -77,31 +77,18 @@ already committed; `git ls-files` reads the index, so a committed deletion is no
 Anything the base commit does not declare belongs to the sibling harness or to the machine, and
 `status` listing it is expected, not something to delete.
 
-## Pins
+## Versions
 
-MCP servers are pinned to an exact version or commit, so a fresh machine launches what was verified
-here rather than whatever is current today:
+Nothing this repo loads is pinned: MCP servers track their current release, and the `npm:`
+packages in `agent/settings.json` track the current `pi-subagents` and `pi-web-access`. A fresh
+machine therefore launches what is current today rather than what was verified here months ago —
+the trade is reproducibility for staying current. The verifier only requires that the `npm:`
+package list is non-empty, and an upgrade arrives through `pi install` or `sync.sh push` rather
+than a version bump in this repo.
 
-| Loaded by | Pin |
-|---|---|
-| `agent/mcp.json` (playwright) | `@playwright/mcp@0.0.86` |
-| `agent/mcp.json` (serena) | `git+https://github.com/oraios/serena@be609b625740846dc2750cc13291966cf1216b00` |
-
-`scripts/verify-config.sh` fails the mirror on a floating MCP version. A pin fixes what this repo
-declares, not what it resolves to on the day you install: the two hosted MCP endpoints (`context7` and
-`deepwiki`) carry no version to pin at all, and every transitive dependency of a pinned package still
-floats.
-
-The `npm:` packages in `agent/settings.json` are unpinned **on purpose**: Pi should fetch the current
-release of `pi-subagents` and `pi-web-access`, not one frozen here months ago. So the verifier only
-requires that the list is non-empty, and a package upgrade arrives through `pi install` rather than a
-commit in this repo. A package that needs reproducible installs across machines is the case to pin.
-
-To raise an MCP pin: change the one line, `scripts/sync.sh push`, restart Pi so it reinstalls, run
-`scripts/verify-config.sh` and `/full-workflow` on a real slice, then commit the bump on its own with
-the version in the subject. Never bump several pins in one commit; a slice that breaks afterwards has
-to be attributable to one of them. Pi leaves an exact version alone, so an old pin never moves on its
-own — `pi update --extensions` reconciles installs, it does not raise the declared versions.
+A pin fixes what the repo declares, not what it resolves to on the day you install: the hosted MCP
+endpoints (`context7` and `deepwiki`) carry no version at all, and every transitive dependency still
+floats. Pin an exact version or commit by hand if you need reproducible installs across machines.
 
 ## Setting up a new machine
 
